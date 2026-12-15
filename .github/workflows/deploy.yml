@@ -22,9 +22,8 @@ jobs:
         script: |
           cd /home/ubuntu/nerdseverino.com.br
           git pull origin master
-          docker compose down
-          docker build -t nerdseverino-blog .
-          docker compose up -d hugo
+          docker compose up -d --build hugo
+          docker image prune -f
           sleep 5
           docker compose ps
 

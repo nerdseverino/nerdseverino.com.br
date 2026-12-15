@@ -1,18 +1,19 @@
-FROM hugomods/hugo:exts
+# Estágio 1: build do site (Hugo, Go, Ruby e git ficam só aqui)
+FROM hugomods/hugo:exts AS build
 
 WORKDIR /src
-
-COPY go.mod go.sum ./
-COPY config.toml ./
-COPY content/ ./content/
-COPY assets/ ./assets/
-COPY static/ ./static/
+COPY . .
 
 RUN if [ ! -d "./static/admin" ] || [ -z "$(ls -A ./static/admin)" ]; then \
       echo "ERRO: Pasta admin vazia ou inexistente!"; \
       exit 1; \
     fi
 
-EXPOSE 1313
+RUN hugo --minify --environment production --baseURL https://nerdseverino.com.br/
 
-CMD ["hugo", "server", "--bind", "0.0.0.0"]
+# Estágio 2: runtime, só o HTML estático servido pelo nginx
+FROM nginx:alpine
+RUN apk upgrade --no-cache
+COPY --from=build /src/public /usr/share/nginx/html
+
+EXPOSE 80
