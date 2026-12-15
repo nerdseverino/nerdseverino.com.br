@@ -6,9 +6,9 @@
 set -e
 
 SERVER="ubuntu@144.22.221.3"
-KEY="/home/deck/Documents/container2.key"
+KEY="/home/deck/Documentos/container2.key"
 REMOTE_PATH="/home/ubuntu/nerdseverino.com.br"
-LOCAL_PATH="/home/deck/nerdseverino.com.br"
+LOCAL_PATH="/home/deck/Projetos_Pessoais/nerdseverino.com.br"
 
 echo "🚀 Deploy com build remoto..."
 echo ""
@@ -33,12 +33,11 @@ echo ""
 echo "🐳 Build e restart no servidor..."
 ssh -C -i "$KEY" "$SERVER" << 'ENDSSH'
 cd /home/ubuntu/nerdseverino.com.br
-docker-compose down
-docker build -t nerdseverino-blog .
-docker-compose up -d hugo
+docker compose up -d --build hugo
+docker image prune -f
 sleep 3
-docker-compose ps
-docker-compose logs hugo | tail -5
+docker compose ps
+docker compose logs hugo | tail -5
 ENDSSH
 
 echo ""
