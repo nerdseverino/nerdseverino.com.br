@@ -1,5 +1,8 @@
 name: Deploy Blog
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [ master ]
@@ -11,34 +14,41 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v5
+      uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
     - name: Deploy to Server
-      uses: appleboy/ssh-action@v1.0.3
+      uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
       with:
         host: ${{ secrets.SERVER_HOST }}
         username: ${{ secrets.SERVER_USER }}
         key: ${{ secrets.SSH_KEY }}
-        script: |
-          cd /home/ubuntu/nerdseverino.com.br
-          git pull origin master
-          docker compose up -d --build hugo
-          docker image prune -f
-          sleep 5
-          docker compose ps
+        # A chave do secret SSH_KEY só aceita o comando forçado no servidor
+        # (/home/ubuntu/bin/deploy-blog.sh: git pull, compose up --build hugo, prune, ps).
+        # O texto abaixo é ignorado pelo servidor.
+        script: deploy
 
     - name: Notify Telegram - Success
       if: success()
+      env:
+        TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        COMMIT_MSG: ${{ github.event.head_commit.message }}
+        COMMIT_URL: ${{ github.event.head_commit.url }}
       run: |
-        curl -s -X POST "https://api.telegram.org/bot${{ secrets.TELEGRAM_TOKEN }}/sendMessage" \
-          -d chat_id="${{ secrets.TELEGRAM_CHAT_ID }}" \
-          -d parse_mode="Markdown" \
-          -d text="✅ *Blog Deploy OK*%0A📝 ${{ github.event.head_commit.message }}%0A🔗 [Ver commit](${{ github.event.head_commit.url }})"
+        curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+          --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+          --data-urlencode "parse_mode=Markdown" \
+          --data-urlencode "text=✅ *Blog Deploy OK*"$'\n'"📝 ${COMMIT_MSG}"$'\n'"🔗 [Ver commit](${COMMIT_URL})"
 
     - name: Notify Telegram - Failure
       if: failure()
+      env:
+        TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        COMMIT_MSG: ${{ github.event.head_commit.message }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: |
-        curl -s -X POST "https://api.telegram.org/bot${{ secrets.TELEGRAM_TOKEN }}/sendMessage" \
-          -d chat_id="${{ secrets.TELEGRAM_CHAT_ID }}" \
-          -d parse_mode="Markdown" \
-          -d text="❌ *Blog Deploy FALHOU*%0A📝 ${{ github.event.head_commit.message }}%0A🔗 [Ver logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+        curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+          --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+          --data-urlencode "parse_mode=Markdown" \
+          --data-urlencode "text=❌ *Blog Deploy FALHOU*"$'\n'"📝 ${COMMIT_MSG}"$'\n'"🔗 [Ver logs](${RUN_URL})"
